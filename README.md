@@ -12,6 +12,7 @@ sni-relay/
 ├── Dockerfile
 ├── entrypoint.sh
 ├── relay.py
+├── run.sh             <- démarrage + garde-fous
 └── config/            <- monté en volume, modifiable à chaud
     ├── domains.txt
     └── wg0.conf       (non versionné : contient la clé privée)
@@ -42,22 +43,27 @@ docker build -t sni-relay .
 ```
 
 Le conteneur doit avoir sa propre adresse sur le LAN (pas de port publié sur
-l'hôte, sinon conflit avec le nginx d'Unraid sur 443) :
+l'hôte, sinon conflit avec le nginx d'Unraid sur 443). `run.sh` s'en charge :
 
 ```bash
-docker run -d --name sni-relay --restart unless-stopped \
-  --network br0 --ip 192.168.1.50 \
-  --cap-add NET_ADMIN --device /dev/net/tun \
-  -v /mnt/user/appdata/sni-relay/config:/etc/sni-relay \
-  sni-relay
+./run.sh 192.168.1.50
 ```
 
-Adapter `br0` et l'IP à votre réseau. Si `br0` n'existe pas :
+Il vérifie avant de lancer : IP fournie et valide, `domains.txt` et `wg0.conf`
+présents, clés Proton réellement renseignées (refus si `REMPLACER` subsiste),
+démon Docker joignable, `/dev/net/tun` disponible, réseau Docker existant et
+image construite. Il supprime un conteneur de même nom, démarre, puis affiche
+les logs et l'état du tunnel (`wg show wg0`). Sur un réseau autre que `br0` :
+
+```bash
+NETWORK=lan-ipvlan ./run.sh 192.168.1.50
+```
+
+Si le réseau n'existe pas encore :
 ```bash
 docker network create -d ipvlan --subnet 192.168.1.0/24 \
   --gateway 192.168.1.1 -o parent=eth0 lan-ipvlan
 ```
-puis `--network lan-ipvlan --ip 192.168.1.50`.
 
 **Ne montez pas les fichiers un par un** (`-v .../domains.txt:/etc/sni-relay/domains.txt`) :
 la plupart des éditeurs remplacent le fichier par un nouveau, le montage pointe
