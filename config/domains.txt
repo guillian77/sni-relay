@@ -1,0 +1,4 @@
+# Domaines à faire sortir par le tunnel (WireGuard).
+# Un domaine par ligne. Les sous-domaines sont inclus automatiquement
+# (exemple.com couvre a.b.exemple.com). Pas de wildcard à écrire.
+# Commentaire avec #.

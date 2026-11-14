@@ -1,0 +1,16 @@
+[Interface]
+# Coller la PrivateKey du fichier Proton (Downloads -> WireGuard configuration -> GNU/Linux)
+PrivateKey = REMPLACER
+Address = 10.2.0.2/32
+DNS = 10.2.0.1
+# Indispensable : le conteneur garde sa route par defaut (IP maison).
+# Seules les connexions epinglees sur wg0 sortent par le tunnel.
+Table = off
+
+[Peer]
+# Coller la PublicKey du fichier Proton
+PublicKey = REMPLACER
+AllowedIPs = 0.0.0.0/0
+# IP:port du bloc [Peer] du fichier Proton, serveur Pays-Bas
+Endpoint = 1.2.3.4:51820
+PersistentKeepalive = 25

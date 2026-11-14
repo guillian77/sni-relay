@@ -1,0 +1,10 @@
+# secrets : contient la PrivateKey WireGuard
+config/wg0.conf
+
+# artefacts de test
+__pycache__/
+*.pyc
+test-cert.pem
+test-key.pem
+test-domains.txt
+relay.log

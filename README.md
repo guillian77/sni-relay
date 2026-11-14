@@ -1,0 +1,144 @@
+# sni-relay — sortie étrangère pour certains domaines uniquement
+
+Relais transparent HTTPS : pfSense lui envoie le port 443 de l'appareil choisi,
+le relais lit le nom du site dans le handshake TLS et décide, connexion par
+connexion, entre le tunnel WireGuard (IP étrangère) et la sortie normale
+(IP française). Rien n'est déchiffré, aucun certificat à installer.
+
+## Arborescence
+
+```
+sni-relay/
+├── Dockerfile
+├── entrypoint.sh
+├── relay.py
+└── config/            <- monté en volume, modifiable à chaud
+    ├── domains.txt
+    └── wg0.conf       (non versionné : contient la clé privée)
+```
+
+Toute la configuration vit dans `config/`. L'image ne contient que le code :
+`domains.txt` et `wg0.conf` sont montés depuis Unraid, donc éditables sans
+rebuild ni copie dans le conteneur.
+
+## 1. Compte et tunnel
+
+1. Créer un compte gratuit sur protonvpn.com, puis
+   https://account.protonvpn.com/downloads
+2. Section **WireGuard configuration**, plateforme **GNU/Linux**, serveur
+   **Pays-Bas**. Télécharger.
+3. `cp config/wg0.conf.example config/wg0.conf` puis reporter dans
+   `config/wg0.conf` : `PrivateKey`, `PublicKey`, `Endpoint`.
+   **Conserver la ligne `Table = off`** — sans elle, tout le conteneur passe
+   dans le tunnel et le tri par domaine ne sert plus à rien.
+
+## 2. Déploiement sur Unraid
+
+Copier le dossier dans `/mnt/user/appdata/sni-relay/`, puis :
+
+```bash
+cd /mnt/user/appdata/sni-relay
+docker build -t sni-relay .
+```
+
+Le conteneur doit avoir sa propre adresse sur le LAN (pas de port publié sur
+l'hôte, sinon conflit avec le nginx d'Unraid sur 443) :
+
+```bash
+docker run -d --name sni-relay --restart unless-stopped \
+  --network br0 --ip 192.168.1.50 \
+  --cap-add NET_ADMIN --device /dev/net/tun \
+  -v /mnt/user/appdata/sni-relay/config:/etc/sni-relay \
+  sni-relay
+```
+
+Adapter `br0` et l'IP à votre réseau. Si `br0` n'existe pas :
+```bash
+docker network create -d ipvlan --subnet 192.168.1.0/24 \
+  --gateway 192.168.1.1 -o parent=eth0 lan-ipvlan
+```
+puis `--network lan-ipvlan --ip 192.168.1.50`.
+
+**Ne montez pas les fichiers un par un** (`-v .../domains.txt:/etc/sni-relay/domains.txt`) :
+la plupart des éditeurs remplacent le fichier par un nouveau, le montage pointe
+alors sur l'ancien inode et le conteneur lit une version figée. Monter le
+dossier `config/` évite ce piège.
+
+Vérifier :
+```bash
+docker logs sni-relay
+```
+Attendu : `listening on 0.0.0.0:443 | wg=wg0 | N domains`.
+
+## 3. Liste des domaines
+
+`config/domains.txt`, un domaine par ligne, édité directement sur Unraid.
+Les sous-domaines sont couverts automatiquement (`exemple.com` couvre
+`a.b.exemple.com`), pas de wildcard à écrire. Le fichier est relu à chaud dès
+qu'il change : **aucun redémarrage** nécessaire, la ligne
+`domain list reloaded: N entries` apparaît dans les logs.
+
+Après modification de `wg0.conf` en revanche, redémarrer :
+```bash
+docker restart sni-relay
+```
+
+## 4. pfSense
+
+Test préalable, depuis l'appareil choisi, sans toucher à pfSense :
+```bash
+curl -svI --connect-to LE_DOMAINE:443:192.168.1.50:443 https://LE_DOMAINE
+docker logs sni-relay
+```
+La ligne `-> LE_DOMAINE <ip> via wg` confirme que le tunnel est pris.
+
+Puis, une fois le test concluant, deux règles :
+
+**Firewall → NAT → Port Forward → Add**
+- Interface : celle de l'appareil
+- Protocol : TCP
+- Source : *Single host* = l'appareil (pas tout le LAN pour commencer)
+- Source Ports : Any
+- Destination : **Invert match ✓** + adresse de l'interface
+- Destination Ports : HTTPS (443)
+- Redirect target IP : `192.168.1.50`, port 443
+- NAT Reflection : Disable
+- Filter rule association : Add associated filter rule
+
+**Firewall → Rules → (interface de l'appareil) → Add**
+- Action Block · Protocol UDP · Source = l'appareil · Destination Any · Port 443
+  (bloque QUIC/HTTP3, sinon les navigateurs contournent le relais)
+
+## 5. Vérification finale
+
+Depuis l'appareil concerné, sur un domaine listé :
+```bash
+curl -s https://ifconfig.me ; echo
+```
+→ IP néerlandaise. Sur un domaine non listé, depuis le même appareil :
+```bash
+curl -s https://ifconfig.me ; echo
+```
+→ IP française inchangée. Si les deux donnent la même IP, la règle NAT 443
+n'est pas chargée (Apply Changes) ou le SNI n'est pas lu (`docker logs`).
+
+## Tests
+
+```bash
+python3 test_relay.py
+```
+Vérifie le relais avec de vraies poignées de main TLS (certificat auto-signé
+généré par openssl) : routage direct, épinglage sur l'interface WireGuard,
+héritage des sous-domaines, non-correspondance d'un domaine sosie, et
+rechargement à chaud de `domains.txt`. La preuve que l'épinglage est bien
+appliqué est l'échec réel du `bind` sur une interface inexistante.
+
+L'assemblage de l'image Docker n'est pas couvert par ces tests.
+
+## Limites assumées
+
+- TCP 443 uniquement. Pas de HTTP/80, pas d'autres ports.
+- Une connexion TLS sans SNI (connexion par IP) est refusée.
+- Tout le 443 de l'appareil transite par ce conteneur : point unique.
+- Le relais résout via le DNS local, donc possiblement un CDN français ;
+  l'IP vue par le service reste celle du tunnel.
