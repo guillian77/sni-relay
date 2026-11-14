@@ -39,31 +39,29 @@ Copier le dossier dans `/mnt/user/appdata/sni-relay/`, puis :
 
 ```bash
 cd /mnt/user/appdata/sni-relay
-docker build -t sni-relay .
+./run.sh install
+./run.sh boot 192.168.1.50
 ```
 
-Le conteneur doit avoir sa propre adresse sur le LAN (pas de port publié sur
-l'hôte, sinon conflit avec le nginx d'Unraid sur 443). `run.sh` s'en charge :
+`./run.sh help` (ou `./run.sh` sans argument) rappelle les commandes.
+
+**`install [--rebuild]`** construit l'image si elle est absente, puis crée le
+réseau Docker `NETWORK` (défaut `br0`) s'il n'existe pas. La création d'un
+réseau ipvlan demande le sous-réseau :
 
 ```bash
-./run.sh 192.168.1.50
+SUBNET=192.168.1.0/24 GATEWAY=192.168.1.1 ./run.sh install
+NETWORK=lan-ipvlan PARENT=eth0 ./run.sh install
 ```
 
-Il vérifie avant de lancer : IP fournie et valide, `domains.txt` et `wg0.conf`
-présents, clés Proton réellement renseignées (refus si `REMPLACER` subsiste),
-démon Docker joignable, `/dev/net/tun` disponible, réseau Docker existant et
-image construite. Il supprime un conteneur de même nom, démarre, puis affiche
-les logs et l'état du tunnel (`wg show wg0`). Sur un réseau autre que `br0` :
-
-```bash
-NETWORK=lan-ipvlan ./run.sh 192.168.1.50
-```
-
-Si le réseau n'existe pas encore :
-```bash
-docker network create -d ipvlan --subnet 192.168.1.0/24 \
-  --gateway 192.168.1.1 -o parent=eth0 lan-ipvlan
-```
+**`boot <IP>`** démarre le conteneur. L'IP doit être libre sur le LAN : le
+conteneur a besoin d'une adresse propre, publier le port 443 sur l'hôte
+entrerait en conflit avec le nginx d'Unraid. Le script vérifie IP valide,
+`domains.txt` et `wg0.conf` présents, clés Proton réellement renseignées (refus
+si `REMPLACER` subsiste), démon Docker joignable, `/dev/net/tun` disponible,
+réseau et image existants, supprime un conteneur de même nom, démarre, puis
+affiche les logs et l'état du tunnel (`wg show wg0`). `./run.sh <IP>` reste
+accepté comme raccourci.
 
 **Ne montez pas les fichiers un par un** (`-v .../domains.txt:/etc/sni-relay/domains.txt`) :
 la plupart des éditeurs remplacent le fichier par un nouveau, le montage pointe
