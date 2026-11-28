@@ -8,3 +8,4 @@ test-cert.pem
 test-key.pem
 test-domains.txt
 relay.log
+tests/tmp/

@@ -13,6 +13,8 @@ sni-relay/
 ├── entrypoint.sh
 ├── relay.py
 ├── run.sh             <- démarrage + garde-fous
+├── tests/
+│   └── watchdog_harness.sh  <- test du garde-fou, sans WireGuard
 └── config/            <- monté en volume, modifiable à chaud
     ├── domains.txt
     └── wg0.conf       (non versionné : contient la clé privée)
@@ -73,6 +75,32 @@ Vérifier :
 docker logs sni-relay
 ```
 Attendu : `listening on 0.0.0.0:443 | wg=wg0 | N domains`.
+
+### Garde-fou tunnel
+
+Un endpoint Proton peut disparaître sans prévenir : les keepalives partent dans
+le vide, le handshake ne revient jamais, et le relais continue de router les
+domaines listés vers un tunnel mort — chaque connexion échoue alors en timeout
+de 10 s, sans autre signe. `entrypoint.sh` surveille donc l'âge du dernier
+handshake toutes les 60 s et reconstruit le tunnel au-delà de 5 min :
+
+```
+tunnel stale: last handshake <epoch> (age <n>s), reconnecting
+```
+
+Une seule tentative par tranche de 5 min (pas de redémarrage en boucle si
+l'endpoint est durablement mort), et le relais n'est jamais interrompu : seule
+la sortie `wg` échoue pendant les quelques secondes de reconstruction. Deux
+variables d'environnement, à passer en `-e` au conteneur si besoin :
+
+- `WG_MAX_AGE` (défaut `300`) — secondes sans handshake avant relance ;
+- `WG_CHECK_INTERVAL` (défaut `60`) — période de surveillance.
+
+Vérification manuelle à tout moment :
+
+```bash
+docker exec sni-relay wg show wg0 | grep handshake
+```
 
 ## 3. Liste des domaines
 
@@ -136,6 +164,14 @@ généré par openssl) : routage direct, épinglage sur l'interface WireGuard,
 héritage des sous-domaines, non-correspondance d'un domaine sosie, et
 rechargement à chaud de `domains.txt`. La preuve que l'épinglage est bien
 appliqué est l'échec réel du `bind` sur une interface inexistante.
+
+```bash
+./tests/watchdog_harness.sh
+```
+Teste le garde-fou sans noyau ni WireGuard : horloge virtuelle et `wg`,
+`wg-quick`, `ip` simulés. Trois scénarios — tunnel sain (aucune relance),
+endpoint mort dès le départ, handshake figé en cours de route — et vérifie
+qu'une tentative de relance a bien lieu, sans boucle rapprochée.
 
 L'assemblage de l'image Docker n'est pas couvert par ces tests.
 
