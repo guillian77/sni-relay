@@ -200,8 +200,9 @@ cmd_publish() {
   local token="${GHCR_TOKEN:-${GITHUB_TOKEN:-}}"
   if [[ -z "$token" ]]; then
     die "jeton absent : exporter GHCR_TOKEN (à défaut GITHUB_TOKEN) avec le droit write:packages
-       github.com/settings/tokens → PAT classique, cocher write:packages
-       (jeton fine-grained : Permissions → Packages = Read and write)"
+       obligatoirement un PAT classique — les jetons fine-grained ne peuvent pas
+       publier de paquets (limite documentée par GitHub) :
+       https://github.com/settings/tokens/new?scopes=write:packages"
   fi
   command -v curl >/dev/null 2>&1 || die "curl introuvable, nécessaire au contrôle des droits"
 
@@ -221,7 +222,8 @@ cmd_publish() {
     202|404) : ;;                        # 404 : dépôt pas encore créé, il le sera au push
     401|403)
       die "le jeton ne peut pas écrire les paquets de '$slug' (HTTP $code)
-       créer un jeton avec write:packages, puis : export GHCR_TOKEN=<jeton>" ;;
+       créer un PAT classique avec write:packages, puis : export GHCR_TOKEN=<jeton>
+       https://github.com/settings/tokens/new?scopes=write:packages" ;;
     *) die "$host a répondu HTTP $code au contrôle des droits" ;;
   esac
   info "droits confirmés"

@@ -173,9 +173,12 @@ export GHCR_TOKEN=<jeton avec le droit d'écrire les paquets>
 ./run.sh publish --no-build # pousse l'image locale telle quelle
 ```
 
-Le jeton se crée sur github.com/settings/tokens : PAT classique avec
-`write:packages` (et `read:packages`), ou jeton fine-grained avec
-**Packages = Read and write**. Le script vérifie ce droit auprès de ghcr.io
+Le jeton est **obligatoirement un PAT classique** (Tokens (classic)) avec
+`write:packages` + `read:packages` : GitHub Packages n'accepte pas les jetons
+fine-grained, c'est une limite officielle du produit. Lien direct qui pré-coche
+le bon scope :
+`https://github.com/settings/tokens/new?scopes=write:packages`.
+Le script vérifie ce droit auprès de ghcr.io
 **avant** de construire : un jeton insuffisant donne `HTTP 403` et zéro build
 inutile. `GHCR_TOKEN` peut être remplacé par `GITHUB_TOKEN`, et la cible par
 `REGISTRY_IMAGE=...`.
