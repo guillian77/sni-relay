@@ -11,6 +11,9 @@
 #   SUBNET=192.168.1.0/24     requis pour créer le réseau s'il n'existe pas
 #   GATEWAY=192.168.1.1       idem
 #   PARENT=eth0               interface parente (ipvlan/macvlan uniquement)
+#   IMAGE=sni-relay           image utilisée ; une référence de registre
+#                             (ex: ghcr.io/guillian77/sni-relay:latest) est téléchargée
+#                             au lieu d'être construite
 #   REGISTRY_IMAGE            cible de publication (défaut ghcr.io/guillian77/sni-relay)
 #   GHCR_USER                 compte ghcr.io (défaut guillian77)
 #   GHCR_TOKEN                jeton avec write:packages (à défaut GITHUB_TOKEN)
@@ -19,7 +22,7 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="$APP_DIR/config"
 CONTAINER_NAME="sni-relay"
-IMAGE="sni-relay"
+IMAGE="${IMAGE:-sni-relay}"
 REGISTRY_IMAGE="${REGISTRY_IMAGE:-ghcr.io/guillian77/sni-relay}"
 GHCR_USER="${GHCR_USER:-guillian77}"
 # version = dernier tag git, sinon commit court ; sert de tag d'image local et publié
@@ -47,8 +50,10 @@ USAGE
   ./run.sh <IP>                  raccourci équivalent à « boot <IP> »
 
 INSTALL
-  Construit l'image sni-relay si elle est absente (ou si --rebuild est passé),
-  puis crée le réseau Docker NETWORK (défaut : br0) s'il n'existe pas.
+  Récupère l'image si IMAGE désigne un registre
+  (IMAGE=ghcr.io/guillian77/sni-relay:latest), sinon la construit localement si
+  elle est absente (ou si --rebuild est passé), puis crée le réseau Docker
+  NETWORK (défaut : br0) s'il n'existe pas.
   Création d'un réseau ipvlan si NETWORK est absent :
     SUBNET=192.168.1.0/24 GATEWAY=192.168.1.1 ./run.sh install
   PARENT=eth0 choisit l'interface parente (ipvlan/macvlan uniquement).
@@ -75,9 +80,14 @@ FICHIERS
   config/wg0.conf      configuration WireGuard, non versionnée (clé privée)
 
 EXEMPLES
+  # image publiée par la CI (paquet public, aucun login nécessaire)
+  IMAGE=ghcr.io/guillian77/sni-relay:latest ./run.sh install
+  ./run.sh boot 192.168.1.140
+
+  # ou construction locale
   cp config/wg0.conf.example config/wg0.conf    # puis coller les clés Proton
   ./run.sh install
-  ./run.sh boot 192.168.1.50
+  ./run.sh boot 192.168.1.140
   NETWORK=lan-ipvlan ./run.sh boot 192.168.1.50
 EOF
 }
@@ -86,6 +96,9 @@ require_docker() {
   command -v docker >/dev/null 2>&1 || die "docker introuvable dans le PATH"
   docker info >/dev/null 2>&1 || die "démon docker inaccessible (droits ou service arrêté)"
 }
+
+# une référence contenant une barre oblique désigne un registre, pas une image locale
+is_registry_image() { [[ "$IMAGE" == */* ]]; }
 
 require_tun() {
   [[ -c /dev/net/tun ]] || die "/dev/net/tun absent (module tun non chargé)"
@@ -98,7 +111,14 @@ cmd_install() {
   require_docker
   require_tun
 
-  if docker image inspect "$IMAGE" >/dev/null 2>&1 && [[ "$rebuild" != "--rebuild" ]]; then
+  if is_registry_image; then
+    if docker image inspect "$IMAGE" >/dev/null 2>&1 && [[ "$rebuild" != "--rebuild" ]]; then
+      info "image '$IMAGE' déjà présente (--rebuild pour la retélécharger)"
+    else
+      info "téléchargement de '$IMAGE'"
+      docker pull "$IMAGE" || die "pull de '$IMAGE' impossible (référence ou réseau)"
+    fi
+  elif docker image inspect "$IMAGE" >/dev/null 2>&1 && [[ "$rebuild" != "--rebuild" ]]; then
     info "image '$IMAGE' déjà présente (utiliser --rebuild pour la reconstruire)"
   else
     info "construction de l'image '$IMAGE:$TAG' depuis $APP_DIR"

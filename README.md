@@ -37,13 +37,28 @@ rebuild ni copie dans le conteneur.
 
 ## 2. Déploiement sur Unraid
 
-Copier le dossier dans `/mnt/user/appdata/sni-relay/`, puis :
+L'image est publiée sur le registre public ghcr.io :
+**[`ghcr.io/guillian77/sni-relay`](https://github.com/guillian77/sni-relay/pkgs/container/sni-relay)**
+(paquet public — aucun `docker login` nécessaire).
+
+Copier le dossier dans `/mnt/user/appdata/sni-relay/` (il ne sert plus qu'à
+`config/` et `run.sh`), puis télécharger l'image et démarrer :
 
 ```bash
 cd /mnt/user/appdata/sni-relay
-./run.sh install
-./run.sh boot 192.168.1.50
+IMAGE=ghcr.io/guillian77/sni-relay:latest ./run.sh install
+./run.sh boot 192.168.1.140
 ```
+
+Épingler une version plutôt que suivre `latest` :
+
+```bash
+IMAGE=ghcr.io/guillian77/sni-relay:v1.3.0 ./run.sh install
+```
+
+`./run.sh install --rebuild` force le retéléchargement. Pour construire l'image
+localement à la place (développement, modification du Dockerfile) : `./run.sh
+install` sans `IMAGE`.
 
 `./run.sh help` (ou `./run.sh` sans argument) rappelle les commandes.
 
@@ -176,8 +191,15 @@ produites :
 - `sha-<court>` — un build identifié par son commit ;
 - `v1.2.3` — sur un tag.
 
-Le paquet est privé par défaut sur ghcr.io ; pour qu'Unraid le tire sans
-authentification, le passer en public dans les réglages du paquet.
+Le paquet est public : `docker pull ghcr.io/guillian77/sni-relay:latest`
+fonctionne sans authentification, vérifié depuis un client anonyme. Un `latest`
+mis à jour par la CI ne met pas le conteneur à jour tout seul — sur Unraid,
+« Force Update » sur le conteneur, ou :
+
+```bash
+IMAGE=ghcr.io/guillian77/sni-relay:latest ./run.sh install --rebuild
+./run.sh boot 192.168.1.140
+```
 
 **À la main, depuis Unraid.**
 
