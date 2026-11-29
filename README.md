@@ -37,6 +37,13 @@ rebuild ni copie dans le conteneur.
 
 ## 2. Déploiement sur Unraid
 
+Installation en un clic depuis le template Unraid :
+```
+wget -O /boot/config/plugins/dockerMan/templates-user/my-sni-relay.xml \
+  https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/sni-relay.xml
+```
+puis Docker → Add Container → « sni-relay » dans la liste des modèles.
+
 L'image est publiée sur le registre public ghcr.io :
 **[`ghcr.io/guillian77/sni-relay`](https://github.com/guillian77/sni-relay/pkgs/container/sni-relay)**
 (paquet public — aucun `docker login` nécessaire).

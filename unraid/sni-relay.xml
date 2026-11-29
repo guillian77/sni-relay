@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>sni-relay</Name>
+  <Repository>ghcr.io/guillian77/sni-relay:latest</Repository>
+  <Registry>https://github.com/guillian77/sni-relay/pkgs/container/sni-relay</Registry>
+  <Network>br0</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/guillian77/sni-relay/issues</Support>
+  <Project>https://github.com/guillian77/sni-relay</Project>
+  <Overview>Relais HTTPS transparent : pfSense redirige le port 443 d'un appareil vers ce conteneur, qui lit le nom du site dans le handshake TLS et choisit, connexion par connexion, entre le tunnel WireGuard (IP etrangere) et la sortie normale (IP francaise). Rien n'est dechiffre, aucun certificat a installer.
+
+Prerequis : un fichier config/wg0.conf (cle Proton) et un fichier config/domains.txt, montes depuis /mnt/user/appdata/sni-relay/config.
+
+Le conteneur a besoin d'une adresse IP propre sur le LAN : elle est passee dans les parametres supplementaires (--ip 192.168.1.140), a adapter si elle est deja prise. Le port 443 ne doit pas etre publie sur l'hote (conflit avec le nginx d'Unraid).
+
+Cote pfSense : NAT port forward du 443 de l'appareil vers cette IP, plus une regle bloquant UDP/443 (QUIC) pour que les navigateurs ne contournent pas le relais.
+
+Garde-fou integre : le tunnel est reconstruit automatiquement si le dernier handshake WireGuard depasse WG_MAX_AGE secondes (logs : tunnel stale). Suivre le tunnel avec docker exec sni-relay wg show wg0.</Overview>
+  <Category>Network:Other</Category>
+  <WebUI/>
+  <TemplateURL>https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/sni-relay.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/icon.png</Icon>
+  <ExtraParams>--cap-add=NET_ADMIN --device=/dev/net/tun --ip 192.168.1.140</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Config Name="Configuration" Target="/etc/sni-relay" Default="/mnt/user/appdata/sni-relay/config" Mode="rw" Description="Dossier contenant wg0.conf (cle privee Proton) et domains.txt. Modifiable a chaud pour domains.txt ; redemarrer le conteneur apres une modification de wg0.conf." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/sni-relay/config</Config>
+  <Config Name="WG_MAX_AGE" Target="WG_MAX_AGE" Default="300" Mode="" Description="Secondes sans handshake WireGuard avant que le tunnel soit reconstruit." Type="Variable" Display="advanced" Required="false" Mask="false">300</Config>
+  <Config Name="WG_CHECK_INTERVAL" Target="WG_CHECK_INTERVAL" Default="60" Mode="" Description="Periode de surveillance du handshake, en secondes." Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
+</Container>
