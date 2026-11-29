@@ -21,7 +21,7 @@ Garde-fou integre : le tunnel est reconstruit automatiquement si le dernier hand
   <Category>Network:Other</Category>
   <WebUI/>
   <TemplateURL>https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/sni-relay.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/guillian77/sni-relay/master/unraid/icon.png?v=2</Icon>
   <ExtraParams>--cap-add=NET_ADMIN --device=/dev/net/tun --ip 192.168.1.140</ExtraParams>
   <PostArgs/>
   <CPUset/>
