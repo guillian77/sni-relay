@@ -76,6 +76,14 @@ docker logs sni-relay
 ```
 Attendu : `listening on 0.0.0.0:443 | wg=wg0 | N domains`.
 
+L'image est aussi taguée avec la version git courante (`sni-relay:v1.1.0`), ce
+qui permet de revenir à la précédente en une commande si une régression passe :
+
+```bash
+docker image ls sni-relay
+docker tag sni-relay:v1.0.0 sni-relay && ./run.sh boot 192.168.1.140
+```
+
 ### Garde-fou tunnel
 
 Un endpoint Proton peut disparaître sans prévenir : les keepalives partent dans
@@ -153,6 +161,28 @@ curl -s https://ifconfig.me ; echo
 ```
 → IP française inchangée. Si les deux donnent la même IP, la règle NAT 443
 n'est pas chargée (Apply Changes) ou le SNI n'est pas lu (`docker logs`).
+
+## 6. Publication de l'image (optionnel)
+
+Rien n'oblige à publier : l'image se construit en quelques secondes sur Unraid.
+Mais si vous voulez une version identifiable et réinstallable ailleurs :
+
+```bash
+export GHCR_TOKEN=<jeton avec le droit d'écrire les paquets>
+./run.sh publish            # build + push ghcr.io/guillian77/sni-relay:v1.x.y et :latest
+./run.sh publish --no-build # pousse l'image locale telle quelle
+```
+
+Le jeton se crée sur github.com/settings/tokens : PAT classique avec
+`write:packages` (et `read:packages`), ou jeton fine-grained avec
+**Packages = Read and write**. Le script vérifie ce droit auprès de ghcr.io
+**avant** de construire : un jeton insuffisant donne `HTTP 403` et zéro build
+inutile. `GHCR_TOKEN` peut être remplacé par `GITHUB_TOKEN`, et la cible par
+`REGISTRY_IMAGE=...`.
+
+Le dépôt de paquets doit être privé ou public selon ce que vous choisissez lors
+du premier push ; l'image ne contient aucun secret (`config/wg0.conf` reste
+monté, jamais copié).
 
 ## Tests
 
