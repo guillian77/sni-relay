@@ -162,7 +162,24 @@ curl -s https://ifconfig.me ; echo
 → IP française inchangée. Si les deux donnent la même IP, la règle NAT 443
 n'est pas chargée (Apply Changes) ou le SNI n'est pas lu (`docker logs`).
 
-## 6. Publication de l'image (optionnel)
+## 6. Publication de l'image
+
+Deux voies, au choix.
+
+**Pipeline GitHub (automatique).** `.github/workflows/publish.yml` construit et
+pousse l'image à chaque push sur `master` et à chaque tag `v*`, après avoir
+lancé `test_relay.py` et `tests/watchdog_harness.sh`. Aucun secret à créer : le
+`GITHUB_TOKEN` du workflow suffit (`permissions: packages: write`). Étiquettes
+produites :
+
+- `latest` — dernier build ;
+- `sha-<court>` — un build identifié par son commit ;
+- `v1.2.3` — sur un tag.
+
+Le paquet est privé par défaut sur ghcr.io ; pour qu'Unraid le tire sans
+authentification, le passer en public dans les réglages du paquet.
+
+**À la main, depuis Unraid.**
 
 Rien n'oblige à publier : l'image se construit en quelques secondes sur Unraid.
 Mais si vous voulez une version identifiable et réinstallable ailleurs :
